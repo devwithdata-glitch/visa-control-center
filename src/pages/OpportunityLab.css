@@ -1,0 +1,211 @@
+:root {
+  --card-bg: #ffffff;
+  --card-border: #e2e8f0;
+  --muted: #64748b;
+}
+
+.opp-page {
+  background: #f8fafc;
+}
+
+.opp-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.opp-card-match {
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+}
+
+.opp-match-score {
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.opp-match-label {
+  font-size: 0.75rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+.opp-card-topline {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.opp-card-topline h3 {
+  font-size: 1.6rem;
+  font-weight: 800;
+  margin: 0;
+  color: #0f172a;
+}
+
+.opp-card-meta {
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin: 0.35rem 0 0;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.opp-card-badges {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.opp-funding-pill,
+.opp-deadline-pill,
+.opp-tag-pill {
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.77rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.opp-deadline-pill {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.opp-card-deadline {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+  font-size: 0.95rem;
+  color: #0f172a;
+}
+
+.deadline-countdown {
+  font-weight: 700;
+  color: #2563eb;
+}
+
+.deadline-countdown.urgent {
+  color: #b91c1c;
+}
+
+.opp-card-description {
+  color: #475569;
+  font-size: 1rem;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.opp-card-middle {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1.25rem;
+}
+
+.opp-card-middle h4 {
+  font-size: 0.95rem;
+  color: #0f172a;
+  margin-bottom: 0.75rem;
+  font-weight: 700;
+}
+
+.opp-card-middle ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  color: #475569;
+  font-size: 0.9rem;
+}
+
+.opp-card-middle li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.opp-card-explanation {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 0.8rem 1rem;
+  line-height: 1.4;
+  font-size: 0.9rem;
+  color: #1e293b;
+}
+
+.opp-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.opp-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 1rem;
+  margin-top: 0.5rem;
+}
+
+.opp-award {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.opp-apply-btn {
+  background: #0f172a;
+  color: #fff;
+  padding: 0.7rem 1.25rem;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.opp-apply-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px rgba(15, 23, 42, 0.2);
+}
+
+.opp-tag-pill {
+  background: #f1f5f9;
+  color: #0f172a;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.opp-tag-pill:nth-child(odd) {
+  background: #e0f2fe;
+  color: #0f172a;
+}
+
+@media (max-width: 720px) {
+  .opp-card {
+    padding: 1.75rem !important;
+  }
+
+  .opp-card-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

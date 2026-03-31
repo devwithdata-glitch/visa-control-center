@@ -1,0 +1,21 @@
+.card {
+  padding: 1.5rem;
+  transition: all var(--transition-normal);
+  background: var(--surface-color);
+}
+
+.card h3 {
+  margin-top: 0;
+  margin-bottom: 0.5rem;
+}
+
+.card-hover:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lg);
+  border-color: rgba(37, 99, 235, 0.3);
+}
+
+/* Card variants if needed */
+.card-primary {
+  border-top: 4px solid var(--primary);
+}
