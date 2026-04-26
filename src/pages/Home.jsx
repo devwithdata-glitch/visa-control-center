@@ -1,9 +1,8 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import Card from '../components/Card';
-import { 
+import {
   ArrowRight, ShieldCheck, CheckCircle, BookOpen, Compass,
-  AlertTriangle, Globe, Sparkles, Lightbulb, Search, BookText
+  AlertTriangle, Globe, Sparkles, Lightbulb, Search, BookText, Zap
 } from 'lucide-react';
 import './Home.css';
 
@@ -12,133 +11,180 @@ const Home = () => {
 
   return (
     <div className="home-page animate-fade-in">
-      {/* 1. HERO SECTION */}
-      <section className="hero-section cinematic-hero">
-        <div className="hero-content">
-          <div className="hero-text-content">
-            <h1 className="hero-title">The world is big.<br/>Choose your path — not a trap.</h1>
-            <p className="hero-subtitle">
-              Understand visa pathways, avoid scams, and make decisions with clarity.
-            </p>
-            <div className="hero-actions">
-              <button className="btn btn-primary start-btn modern-btn" onClick={() => navigate('/start')}>
-                Start Analysis <ArrowRight size={18} style={{marginLeft: '0.5rem'}} />
-              </button>
-              <button className="btn btn-secondary explore-btn modern-btn" onClick={() => navigate('/visa-wiki')}>
-                Explore Visa Wiki <BookOpen size={18} style={{marginLeft: '0.5rem'}} />
-              </button>
+
+      {/* 1. HERO */}
+      <section className="hero-section">
+        <div className="home-inner">
+          <div className="hero-content">
+            <div className="hero-text-content">
+              <div className="hero-eyebrow">
+                <Zap size={13} />
+                Free · No sign-up required
+              </div>
+              <h1 className="hero-title">
+                Your visa path,<br />
+                <span className="hero-highlight">without the noise</span>
+              </h1>
+              <p className="hero-subtitle">
+                Understand visa pathways, spot scams, and get personalized country
+                recommendations — all in one place.
+              </p>
+              <div className="hero-actions">
+                <button className="hero-btn-primary" onClick={() => navigate('/start')}>
+                  Start Free Analysis <ArrowRight size={18} />
+                </button>
+                <button className="hero-btn-secondary" onClick={() => navigate('/visa-wiki')}>
+                  Explore Visa Wiki <BookOpen size={18} />
+                </button>
+              </div>
             </div>
-          </div>
-          <div className="hero-visual">
-            <div className="glow-orb main-orb"></div>
-            <div className="glow-orb secondary-orb"></div>
-            <div className="floating-illustration">
-              <Compass size={80} className="hero-illustration-icon text-primary" strokeWidth={1.5} />
-              <div className="floating-card c1"><ShieldCheck size={24} className="text-success" /></div>
-              <div className="floating-card c2"><Sparkles size={24} className="text-warning" /></div>
+
+            <div className="hero-visual">
+              <div className="hero-card-stack">
+                <div className="hero-card hero-card-main">
+                  <div className="hero-card-label">Top Match</div>
+                  <div className="hero-card-title">Canada — Express Entry</div>
+                  <div className="hero-card-score">87%</div>
+                  <div className="hero-score-bar">
+                    <div className="hero-score-fill"></div>
+                  </div>
+                  <div className="hero-card-sub">Processing · 6–8 months</div>
+                </div>
+                <div className="hero-card hero-card-mini hero-card-mini-1">
+                  <div className="hero-card-label">Match</div>
+                  <div className="hero-card-title">Germany</div>
+                  <div className="hero-card-score" style={{ fontSize: '1.5rem' }}>74%</div>
+                </div>
+                <div className="hero-card hero-card-mini hero-card-mini-2">
+                  <div className="hero-card-label">Match</div>
+                  <div className="hero-card-title">Australia</div>
+                  <div className="hero-card-score" style={{ fontSize: '1.5rem' }}>68%</div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 2. TRUST SECTION */}
+      {/* 2. TRUST BAR */}
       <section className="trust-section">
-        <div className="trust-grid">
-          <div className="trust-item">
-            <ShieldCheck size={28} className="trust-icon" />
-            <span>Not an agency</span>
-          </div>
-          <div className="trust-item">
-            <CheckCircle size={28} className="trust-icon" />
-            <span>No selling</span>
-          </div>
-          <div className="trust-item">
-            <BookOpen size={28} className="trust-icon" />
-            <span>Independent information</span>
+        <div className="home-inner">
+          <div className="trust-grid">
+            <div className="trust-item">
+              <ShieldCheck size={22} className="trust-icon" />
+              <span>Not an agency</span>
+            </div>
+            <div className="trust-divider"></div>
+            <div className="trust-item">
+              <CheckCircle size={22} className="trust-icon" />
+              <span>No upsell · No commissions</span>
+            </div>
+            <div className="trust-divider"></div>
+            <div className="trust-item">
+              <BookOpen size={22} className="trust-icon" />
+              <span>Independent information</span>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* 3. WHY THIS EXISTS */}
-      <section className="why-section">
-        <div className="why-visual">
-          <div className="abstract-transition">
-            <AlertTriangle size={48} className="text-muted fade-icon" />
-            <ArrowRight size={32} className="text-primary transition-icon" />
-            <Lightbulb size={56} className="text-success bright-icon" />
-          </div>
-        </div>
-        <div className="why-text">
-          <h2>Many people make life-changing decisions with incomplete or misleading information.</h2>
-          <p>This platform exists to help you understand what really works.</p>
-          <blockquote className="subtle-quote">
-            "Clarity before commitment is the smartest decision."
-          </blockquote>
-        </div>
-      </section>
-
-      {/* 4. FEATURES SECTION */}
+      {/* 3. FEATURES */}
       <section className="features-section">
-        <div className="features-grid">
-          <Card className="feature-card" hoverEffect onClick={() => navigate('/visa-wiki')}>
-            <div className="feature-icon-wrapper i-blue">
-              <BookText size={32} />
+        <div className="home-inner">
+          <div className="section-eyebrow"><Sparkles size={13} /> What we offer</div>
+          <h2 className="section-title-lg">Everything you need to<br />make the right move</h2>
+          <p className="section-desc">
+            Tools built for clarity, not confusion. No consultants, no hidden fees.
+          </p>
+          <div className="features-grid">
+            <div className="feature-card" onClick={() => navigate('/visa-wiki')}>
+              <div className="feature-icon-wrapper i-blue"><BookText size={28} /></div>
+              <h3>Visa Wiki</h3>
+              <p>Deep-dive into visa pathways for study, work, and PR across 5 major countries. Know before you go.</p>
+              <div className="feature-card-arrow">Explore <ArrowRight size={14} /></div>
             </div>
-            <h3>Visa Wiki</h3>
-            <p>Understand visa pathways before choosing</p>
-          </Card>
-          
-          <Card className="feature-card" hoverEffect onClick={() => navigate('/opportunity-lab')}>
-            <div className="feature-icon-wrapper i-purple">
-              <Search size={32} />
+            <div className="feature-card" onClick={() => navigate('/opportunity-lab')}>
+              <div className="feature-icon-wrapper i-purple"><Search size={28} /></div>
+              <h3>Opportunity Lab</h3>
+              <p>Discover scholarships, grants, and programs matched to your profile — with real deadlines and links.</p>
+              <div className="feature-card-arrow">Browse <ArrowRight size={14} /></div>
             </div>
-            <h3>Opportunity Lab</h3>
-            <p>Explore scholarships and apply directly</p>
-          </Card>
+            <div className="feature-card" onClick={() => navigate('/scam-radar')}>
+              <div className="feature-icon-wrapper i-orange"><ShieldCheck size={28} /></div>
+              <h3>Scam Radar</h3>
+              <p>Recognize red flags before they cost you money. Protect yourself from the most common migration scams.</p>
+              <div className="feature-card-arrow">Learn more <ArrowRight size={14} /></div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-          <Card className="feature-card" hoverEffect onClick={() => navigate('/scam-radar')}>
-            <div className="feature-icon-wrapper i-orange">
-              <ShieldCheck size={32} />
+      {/* 4. WHY */}
+      <section className="why-section">
+        <div className="home-inner">
+          <div className="why-inner">
+            <div className="why-visual">
+              <div className="abstract-transition">
+                <AlertTriangle size={44} color="#f59e0b" />
+                <ArrowRight size={28} color="#3b82f6" />
+                <Lightbulb size={52} color="#22c55e" />
+              </div>
             </div>
-            <h3>Scam Radar</h3>
-            <p>Identify scams and avoid risky offers</p>
-          </Card>
+            <div className="why-text">
+              <h2>Many people make life-changing decisions with incomplete or misleading information.</h2>
+              <p>
+                Visa consultants profit from confusion. We built this so you can understand
+                your options clearly — before spending a cent.
+              </p>
+              <blockquote className="subtle-quote">
+                "Clarity before commitment is the smartest decision you can make."
+              </blockquote>
+            </div>
+          </div>
         </div>
       </section>
 
       {/* 5. HOW IT WORKS */}
       <section className="how-it-works-section">
-        <h2 className="section-title text-center">How It Works</h2>
-        <div className="steps-container">
-          <div className="step-item">
-            <div className="step-number">1</div>
-            <Globe size={40} className="step-icon text-primary" />
-            <h3>Select a country</h3>
-          </div>
-          <div className="step-line"></div>
-          <div className="step-item">
-            <div className="step-number">2</div>
-            <BookOpen size={40} className="step-icon text-primary" />
-            <h3>Understand your options</h3>
-          </div>
-          <div className="step-line"></div>
-          <div className="step-item">
-            <div className="step-number">3</div>
-            <Compass size={40} className="step-icon text-primary" />
-            <h3>Get personalized guidance</h3>
+        <div className="home-inner">
+          <div className="section-eyebrow"><Zap size={13} /> Simple process</div>
+          <h2 className="section-title-lg">Get your results in 3 steps</h2>
+          <div className="steps-container">
+            <div className="step-item">
+              <div className="step-number">1</div>
+              <Globe size={36} className="step-icon" />
+              <h3>Tell us your goal</h3>
+              <p>Study, work, or permanent residency — choose what matters to you.</p>
+            </div>
+            <div className="step-item">
+              <div className="step-number">2</div>
+              <BookOpen size={36} className="step-icon" />
+              <h3>Share your profile</h3>
+              <p>A few quick questions about your background. No account needed.</p>
+            </div>
+            <div className="step-item">
+              <div className="step-number">3</div>
+              <Compass size={36} className="step-icon" />
+              <h3>Get ranked results</h3>
+              <p>See which countries match best, scored by your actual eligibility.</p>
+            </div>
           </div>
         </div>
       </section>
 
       {/* 6. FINAL CTA */}
-      <section className="final-cta-section dark-section">
-        <div className="cta-content">
-          <h2>Start with clarity, not confusion</h2>
-          <button className="btn btn-primary start-btn modern-btn cta-btn" onClick={() => navigate('/start')}>
-            Start Now <ArrowRight size={20} style={{marginLeft: '0.5rem'}} />
-          </button>
+      <section className="final-cta-section">
+        <div className="home-inner">
+          <div className="cta-content">
+            <h2>Start with clarity,<br />not confusion</h2>
+            <p>Free analysis · Takes under 3 minutes · No sign-up required</p>
+            <button className="cta-btn" onClick={() => navigate('/start')}>
+              Start Free Analysis <ArrowRight size={20} />
+            </button>
+          </div>
         </div>
       </section>
+
     </div>
   );
 };

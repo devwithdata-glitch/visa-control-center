@@ -1,9 +1,9 @@
 import React from 'react';
-import './Card.css'; // We'll add a few specifics if needed, but mostly relying on global index.css glassmorphism
+import './Card.css';
 
 const Card = ({ children, className = '', hoverEffect = false, ...props }) => {
   return (
-    <div 
+    <div
       className={`glass card ${hoverEffect ? 'card-hover' : ''} ${className}`}
       {...props}
     >

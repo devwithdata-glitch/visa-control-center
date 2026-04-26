@@ -1,447 +1,473 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { countries, evaluateVisaPaths } from '../engine/recommendation';
 import { useVisaFlow } from '../context/VisaFlowContext';
 import {
-  ArrowDown,
-  ArrowRight,
-  ChevronDown,
-  GraduationCap,
-  Briefcase,
-  Globe,
-  ShieldAlert,
-  CheckCircle2,
-  Eye,
-  AlertTriangle,
-  User,
-  TrendingUp,
-  Zap
+  ArrowRight, ArrowLeft, GraduationCap, Briefcase, Globe,
+  ShieldAlert, CheckCircle2, Zap, Eye, Check, BarChart2,
+  MapPin, TrendingUp
 } from 'lucide-react';
-import WikiOnboarding from '../components/WikiOnboarding';
 import './VisaWiki.css';
 
-const PATH_OVERVIEW_META = {
-  study: {
-    label: 'Study',
-    icon: <GraduationCap size={26} color="#2563eb" />,
-    copy: 'Structured academic entry that opens paths to universities, but it needs documentation upfront.'
-  },
-  work: {
-    label: 'Work',
-    icon: <Briefcase size={26} color="#7c3aed" />,
-    copy: 'Employer-led route that rewards measurable experience and a clean resume.'
-  },
-  pr: {
-    label: 'PR',
-    icon: <Globe size={26} color="#0891b2" />,
-    copy: 'Long-term residency that leans on points, experience, and sponsorship where available.'
-  }
+/* ── Constants ────────────────────────────────────────────── */
+
+const STEPS = [
+  { id: 1, label: 'Country' },
+  { id: 2, label: 'Pathways' },
+  { id: 3, label: 'Reality' },
+  { id: 4, label: 'Profile' },
+  { id: 5, label: 'Results' },
+];
+
+const STEP_META = [
+  { title: 'Where do you want to go?',     sub: 'Select a destination country to begin' },
+  { title: 'Visa pathways explained',       sub: 'Study, work, and PR routes side by side' },
+  { title: 'The reality check',             sub: "Facts most agencies won't tell you upfront" },
+  { title: 'Personalise your analysis',     sub: 'Unlock accurate scores — takes 30 seconds' },
+  { title: 'Your intelligence report',      sub: 'Visa viability scored against your profile' },
+];
+
+const PATH_META = {
+  study: { label: 'Study',  Icon: GraduationCap, color: '#2563eb', bg: '#eff6ff' },
+  work:  { label: 'Work',   Icon: Briefcase,     color: '#7c3aed', bg: '#faf5ff' },
+  pr:    { label: 'PR',     Icon: Globe,         color: '#0891b2', bg: '#ecfeff' },
 };
 
-const difficultyColor = { easy: '#16a34a', moderate: '#d97706', hard: '#dc2626', 'very hard': '#7f1d1d' };
-const costColor = { low: '#16a34a', medium: '#d97706', high: '#dc2626' };
-
-const formatBudget = (value) => {
-  if (!value) return 'Budget need';
-  return `Proof of ₹${(value / 100000).toFixed(1)}L`;
+const PATH_DESCS = {
+  study: 'Academic route to top universities with structured student visa pathways.',
+  work:  'Employer-sponsored employment with skilled worker recognition.',
+  pr:    'Long-term settlement through points-based or sponsored systems.',
 };
 
-const buildRequirement = (pathData, pathKey) => {
-  const parts = [];
-  if (pathData.ieltsRequired) parts.push('IELTS / language exam');
-  if (pathKey === 'work' || pathKey === 'pr') {
-    if (pathData.minExperience) parts.push(`${pathData.minExperience}+ yrs experience`);
-  }
-  if (pathData.minBudget) parts.push(formatBudget(pathData.minBudget));
-  return parts.filter(Boolean).join(' • ') || 'Baseline documentation';
+const COUNTRY_TAGLINES = {
+  Canada:    'Points-based · Immigrant-friendly',
+  Germany:   'Low tuition · EU Blue Card pathway',
+  USA:       'World-class universities · Complex H-1B',
+  UK:        '1-year Master\'s · Graduate Route',
+  Australia: 'Strong post-study work rights',
 };
+
+const diffColor = { easy: '#16a34a', moderate: '#d97706', hard: '#dc2626', 'very hard': '#7f1d1d' };
+const costColor  = { low: '#16a34a', medium: '#d97706', high: '#dc2626' };
+
+const getScoreColor = (s) => s >= 70 ? 'var(--success)' : s >= 45 ? 'var(--warning)' : 'var(--danger)';
+
+/* ── Main Component ───────────────────────────────────────── */
 
 const VisaWiki = () => {
   const navigate = useNavigate();
   const { flowData, updateFlowData } = useVisaFlow();
 
-  const [isOnboardingCompleted, setIsOnboardingCompleted] = useState(
-    localStorage.getItem('wiki_onboarding_completed') === 'true'
-  );
-  const [selectedCountryName, setSelectedCountryName] = useState('');
-  const [animatedWidth, setAnimatedWidth] = useState(0);
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [localProfile, setLocalProfile] = useState({
-    gpa: flowData?.gpa || '',
-    budget: flowData?.budget || '',
-    experience: flowData?.experience || '',
-    englishTest: flowData?.englishTest || 'none'
+  const [step, setStep]     = useState(1);
+  const [dir, setDir]       = useState('fwd');
+  const [country, setCountry] = useState('');
+  const [widths, setWidths] = useState({});
+  const [profile, setProfile] = useState({
+    gpa:          flowData?.gpa          || '',
+    experience:   flowData?.experience   || '',
+    englishScore: flowData?.englishScore || 'none',
+    budget:       flowData?.budget       || 'low',
+    fieldOfStudy: flowData?.fieldOfStudy || 'stem',
   });
 
-  const overviewRef = useRef(null);
-  const realityRef = useRef(null);
-  const transitionRef = useRef(null);
-  const intelligenceRef = useRef(null);
-  const actionRef = useRef(null);
+  const selectedCountry = countries.find(c => c.name === country);
+  const result = selectedCountry ? evaluateVisaPaths(profile, selectedCountry) : null;
 
-  const selectedCountry = countries.find(c => c.name === selectedCountryName);
-  const user = flowData || {};
-  const result = selectedCountry ? evaluateVisaPaths(user, selectedCountry) : null;
+  const canNext = step === 1 ? !!country : true;
 
-  useEffect(() => {
-    if (selectedCountry && overviewRef.current) {
-      overviewRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const goNext = () => {
+    if (!canNext) return;
+    if (step === 4) {
+      updateFlowData({
+        gpa:          profile.gpa        ? parseFloat(profile.gpa)          : '',
+        experience:   profile.experience ? parseInt(profile.experience, 10) : '',
+        englishScore: profile.englishScore,
+        budget:       profile.budget,
+        fieldOfStudy: profile.fieldOfStudy,
+      });
     }
-  }, [selectedCountry]);
-
-  useEffect(() => {
-    setAnimatedWidth(0);
-    if (result?.status === 'evaluated') {
-      setTimeout(() => setAnimatedWidth(result.bestPath.score), 150);
-    }
-  }, [result]);
-
-  const saveProfile = () => {
-    updateFlowData({
-      gpa: localProfile.gpa ? parseFloat(localProfile.gpa) : '',
-      budget: localProfile.budget ? parseInt(localProfile.budget, 10) : '',
-      experience: localProfile.experience ? parseInt(localProfile.experience, 10) : '',
-      englishTest: localProfile.englishTest
-    });
-    setIsProfileOpen(false);
-    setTimeout(() => intelligenceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200);
+    setDir('fwd');
+    setStep(s => Math.min(5, s + 1));
   };
 
-  const handleOnboardingComplete = (openProfile) => {
-    setIsOnboardingCompleted(true);
-    if (openProfile) {
-      setTimeout(() => setIsProfileOpen(true), 200);
+  const goBack = () => { setDir('back'); setStep(s => Math.max(1, s - 1)); };
+  const jumpToResults = () => { setDir('fwd'); setStep(5); };
+
+  useEffect(() => {
+    if (step === 5 && result?.status === 'evaluated') {
+      setWidths({});
+      setTimeout(() => {
+        const w = {};
+        result.allPaths.forEach(p => { w[p.path] = p.score; });
+        setWidths(w);
+      }, 200);
     }
-  };
-
-  if (!isOnboardingCompleted) {
-    return <WikiOnboarding onComplete={handleOnboardingComplete} />;
-  }
-
-  const overviewCards = selectedCountry
-    ? Object.entries(PATH_OVERVIEW_META).map(([key, meta]) => {
-        const pathData = selectedCountry.paths[key];
-        if (!pathData) return null;
-        return {
-          key,
-          label: meta.label,
-          icon: meta.icon,
-          copy: meta.copy,
-          requirement: buildRequirement(pathData, key),
-          cost: pathData.cost,
-          difficulty: pathData.difficulty
-        };
-      }).filter(Boolean)
-    : [];
-
-  const alphaCountryName = selectedCountry ? `${selectedCountry.flag} ${selectedCountry.name}` : '';
-
-  const filledFields = ['gpa', 'budget', 'experience'].reduce((count, field) => (
-    flowData && flowData[field] ? count + 1 : count
-  ), 0) + (flowData && flowData.englishTest && flowData.englishTest !== 'none' ? 1 : 0);
-
-  const actionCTA = result?.status === 'evaluated'
-    ? {
-        study: { label: 'Explore Scholarships', path: '/opportunity-lab', className: 'btn-study' },
-        work: { label: 'Explore Work Routes', path: '/start', className: 'btn-work' },
-        pr: { label: 'Improve PR Chances', path: '/start', className: 'btn-pr' }
-      }[result.bestPath.path]
-    : null;
-
-  const confidenceCopy = result?.dataConfidence === 'High'
-    ? 'Profile complete, so this signal leans on full data.'
-    : 'Fill remaining fields for tighter accuracy (especially English test).';
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
 
   return (
-    <div className="visa-wiki-page">
-      <section className="section intro">
-        <div className="intro-inner">
-          <p className="eyebrow">Visa Wiki</p>
-          <h1>Understand your options before you decide</h1>
-          <p className="intro-copy">
-            Explore how visa pathways work in reality — then get a personalized recommendation below.
-          </p>
-          <button
-            className="primary-button"
-            onClick={() => document.getElementById('country-selector')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-          >
-            Start exploring <ArrowDown size={18} />
+    <div className="wiki-wizard animate-fade-in">
+
+      {/* ── Step bar ─────────────────────────────────────── */}
+      <div className="wiki-steps-bar">
+        {STEPS.map((s, idx) => (
+          <React.Fragment key={s.id}>
+            <div className="wiki-step-node">
+              <div className={`wiki-step-bubble ${s.id < step ? 'done' : s.id === step ? 'active' : ''}`}>
+                {s.id < step ? <Check size={14} /> : s.id}
+              </div>
+              <span className={`wiki-step-lbl ${s.id === step ? 'active' : s.id < step ? 'done' : ''}`}>
+                {s.label}
+              </span>
+            </div>
+            {idx < STEPS.length - 1 && (
+              <div className={`wiki-step-line ${s.id < step ? 'done' : ''}`} />
+            )}
+          </React.Fragment>
+        ))}
+      </div>
+
+      {/* ── Navigation ───────────────────────────────────── */}
+      <nav className="wiki-nav">
+        <button className="wiki-btn-back" onClick={goBack} disabled={step === 1}>
+          <ArrowLeft size={15} /> Back
+        </button>
+
+        <div className="wiki-dots">
+          {STEPS.map(s => (
+            <div key={s.id} className={`wiki-dot ${s.id === step ? 'active' : s.id < step ? 'done' : ''}`} />
+          ))}
+        </div>
+
+        {step < 5 ? (
+          <button className="wiki-btn-next" onClick={goNext} disabled={!canNext}>
+            {step === 4 ? 'See Results' : 'Next'} <ArrowRight size={15} />
           </button>
-        </div>
-      </section>
+        ) : (
+          <button className="wiki-btn-next" onClick={() => navigate('/start')}>
+            Full Analysis <ArrowRight size={15} />
+          </button>
+        )}
+      </nav>
 
-      <section className="section selector" id="country-selector">
-        <div className="selector-card">
-          <p className="eyebrow">Section 2</p>
-          <h2>Select a country</h2>
-          <p className="section-copy">See how study, work, and PR realities stack up before you commit.</p>
-          <div className="select-wrapper">
-            <select
-              value={selectedCountryName}
-              onChange={e => setSelectedCountryName(e.target.value)}
-              className="country-select"
-            >
-              <option value="" disabled>Select a country</option>
-              {countries.map(country => (
-                <option key={country.name} value={country.name}>
-                  {country.flag} {country.name}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="select-icon" size={20} />
+      {/* ── Heading ──────────────────────────────────────── */}
+      <header className="wiki-heading">
+        <h1>{STEP_META[step - 1].title}</h1>
+        <p>{STEP_META[step - 1].sub}</p>
+        {country && step > 1 && (
+          <div className="wiki-heading-country">
+            <MapPin size={13} />
+            {selectedCountry?.flag} {country}
           </div>
-        </div>
-      </section>
+        )}
+      </header>
 
-      {selectedCountry ? (
-        <>
-          <section className="section overview" ref={overviewRef}>
-            <div className="section-heading">
-              <p className="eyebrow">Section 3</p>
-              <h2>Overview of visa pathways in {alphaCountryName}</h2>
-              <p className="section-copy">General guidance before personalization — the reality for every applicant.</p>
-            </div>
-            <div className="overview-grid">
-              {overviewCards.map(card => (
-                <article key={card.key} className="overview-card">
-                  <div className="overview-card-top">
-                    <div className="overview-icon">{card.icon}</div>
-                    <div>
-                      <h3>{card.label}</h3>
-                      <p className="mini-copy">{card.copy}</p>
-                    </div>
-                  </div>
-                  <p className="overview-requirement">{card.requirement}</p>
-                  <div className="tag-row">
-                    <span
-                      className="tag"
-                      style={{ borderColor: costColor[card.cost] || '#cbd5e1', color: costColor[card.cost] || '#475569' }}
-                    >
-                      Cost: {card.cost}
-                    </span>
-                    <span
-                      className="tag"
-                      style={{ borderColor: difficultyColor[card.difficulty] || '#cbd5e1', color: difficultyColor[card.difficulty] || '#475569' }}
-                    >
-                      Difficulty: {card.difficulty}
-                    </span>
-                  </div>
-                </article>
-              ))}
-            </div>
-            <button className="ghost-button" onClick={() => realityRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-              See the reality <ArrowDown size={16} />
-            </button>
-          </section>
-
-          <section className="section reality" ref={realityRef}>
-            <div className="section-heading">
-              <p className="eyebrow">Section 4</p>
-              <h2>Reality insights</h2>
-              <p className="section-copy">Key truths you should start with for {alphaCountryName}.</p>
-            </div>
-            <div className="reality-grid">
-              {selectedCountry.realityCheck.map((insight, index) => (
-                <article key={`${insight}-${index}`} className="reality-card">
-                  <ShieldAlert size={20} color="#f59e0b" />
-                  <p>{insight}</p>
-                </article>
-              ))}
-            </div>
-            <button className="primary-outline" onClick={() => transitionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-              Now personalize it <ArrowDown size={16} />
-            </button>
-          </section>
-
-          <section className="section transition" ref={transitionRef}>
-            <div className="transition-inner">
-              <p className="eyebrow">Section 5</p>
-              <h2>Now see what works for <span>YOU</span></h2>
-              <p className="section-copy">Based on your profile, we can recommend your best path.</p>
-              <button className="primary-button" onClick={() => intelligenceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-                Get my personalized analysis <Zap size={18} />
-              </button>
-            </div>
-          </section>
-
-          <section className="section intelligence" ref={intelligenceRef}>
-            <div className="section-heading">
-              <p className="eyebrow">Section 6</p>
-              <h2>Visa Intelligence</h2>
-              <p className="section-copy">Best path, alternatives, reality check, and confidence — all tuned to your profile.</p>
-            </div>
-
-            <div className="profile-block">
-              <div>
-                <p className="eyebrow">Profile</p>
-                <h3>Add your inputs</h3>
-                <p className="mini-copy">Better data means smarter guidance.</p>
-              </div>
-              <button className="secondary-button" onClick={() => setIsProfileOpen(prev => !prev)}>
-                <User size={16} /> {isProfileOpen ? 'Close profile' : 'Update profile'}
-              </button>
-            </div>
-
-            {isProfileOpen && (
-              <div className="profile-form">
-                {[{
-                  label: 'GPA (0–4.0)', key: 'gpa', placeholder: '3.4', type: 'number', step: '0.1'
-                }, {
-                  label: 'Budget (INR)', key: 'budget', placeholder: '1500000', type: 'number'
-                }, {
-                  label: 'Experience (yrs)', key: 'experience', placeholder: '2', type: 'number'
-                }].map(field => (
-                  <label key={field.key} className="form-field">
-                    <span>{field.label}</span>
-                    <input
-                      type={field.type}
-                      step={field.step}
-                      placeholder={field.placeholder}
-                      value={localProfile[field.key]}
-                      onChange={e => setLocalProfile({ ...localProfile, [field.key]: e.target.value })}
-                    />
-                  </label>
-                ))}
-                <label className="form-field select-field">
-                  <span>English test</span>
-                  <select
-                    value={localProfile.englishTest}
-                    onChange={e => setLocalProfile({ ...localProfile, englishTest: e.target.value })}
-                  >
-                    <option value="none">None / Not taken</option>
-                    <option value="ielts">IELTS / TOEFL completed</option>
-                  </select>
-                </label>
-                <button className="primary-button" onClick={saveProfile}>
-                  Save &amp; Analyze <TrendingUp size={18} />
-                </button>
-              </div>
-            )}
-
-            {result?.status === 'incomplete' && (
-              <article className="message-card">
-                <AlertTriangle size={24} color="#f97316" />
-                <div>
-                  <strong>Add your profile to get accurate results</strong>
-                  <p className="mini-copy">We need a couple of numbers to calculate your realistic chances.</p>
-                </div>
-                <button className="ghost-button" onClick={() => setIsProfileOpen(true)}>Add Profile</button>
-              </article>
-            )}
-
-            {result?.status === 'evaluated' ? (
-              <div className="intelligence-grid">
-                <article className="intelligence-card best-path">
-                  <div className="card-heading">
-                    <p className="eyebrow">Best Path</p>
-                    <span className="status-chip">{result.bestPath.label} fit</span>
-                  </div>
-                  <h3>{result.bestPath.icon} {result.bestPath.path.toUpperCase()}</h3>
-                  <p className="mini-copy">{result.bestPath.primaryReason}</p>
-                  <div className="progress-bar">
-                    <div className="progress-fill" style={{ width: `${animatedWidth}%` }} />
-                  </div>
-                  <div className="progress-meta">
-                    <strong>{Math.round(animatedWidth)} / 100</strong>
-                    <span>{result.bestPath.probability}% est. success</span>
-                  </div>
-                  {result.bestPath.strengths.length > 0 && (
-                    <ul className="strengths">
-                      {result.bestPath.strengths.slice(0, 3).map((tag, idx) => (
-                        <li key={idx}>{tag}</li>
-                      ))}
-                    </ul>
-                  )}
-                </article>
-
-                <article className="intelligence-card alternatives">
-                  <div className="card-heading">
-                    <p className="eyebrow">Alternatives</p>
-                    <span className="tag small">Worth considering</span>
-                  </div>
-                  {result.allPaths.slice(1).map((path) => (
-                    <div key={path.path} className="alt-row">
-                      <div>
-                        <div className="alt-title">
-                          <strong>{path.icon} {path.path.toUpperCase()}</strong>
-                          <span className="alt-score">{path.score}%</span>
-                        </div>
-                        <p className="mini-copy">{path.primaryReason}</p>
-                        <div className="tag-row">
-                          <span className="tag">{path.compCost}</span>
-                          <span className="tag">{path.compDiff}</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </article>
-
-                <article className="intelligence-card reality-check">
-                  <div className="card-heading">
-                    <p className="eyebrow">Reality check</p>
-                    <span className="tag small">Ground truth</span>
-                  </div>
-                  <ul className="reality-check-list">
-                    {selectedCountry.realityCheck.map((item, idx) => (
-                      <li key={`${item}-${idx}`}>
-                        <Eye size={14} />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </article>
-
-                <article className="intelligence-card confidence">
-                  <div className="card-heading">
-                    <p className="eyebrow">Confidence</p>
-                    <span className="tag small">Signals</span>
-                  </div>
-                  <div className="confidence-score">
-                    <CheckCircle2 size={18} />
-                    <strong>{result.dataConfidence}</strong>
-                  </div>
-                  <p className="mini-copy">{confidenceCopy}</p>
-                  {filledFields < 4 && (
-                    <span className="confidence-hint">{4 - filledFields} field(s) left to maximize accuracy.</span>
-                  )}
-                </article>
-              </div>
-            ) : (
-              <article className="hint-card">
-                <Zap size={20} />
-                <p>Add your profile to unlock the Visa Intelligence engine.</p>
-              </article>
-            )}
-          </section>
-
-          {result?.status === 'evaluated' && (
-            <section className="section action" ref={actionRef}>
-              <article className="action-card">
-                <p className="eyebrow">Section 7</p>
-                <h2>Ready to move forward?</h2>
-                <p className="section-copy">Choose the next move that suits your best path.</p>
-                <div className="action-buttons">
-                  {actionCTA && (
-                    <button
-                      className={`primary-button ${actionCTA.className}`}
-                      onClick={() => navigate(actionCTA.path)}
-                    >
-                      {actionCTA.label} <ArrowRight size={16} />
-                    </button>
-                  )}
-                  <button className="secondary-button" onClick={() => navigate('/start')}>
-                    Build My Full Plan <ArrowRight size={16} />
-                  </button>
-                </div>
-              </article>
-            </section>
+      {/* ── Content ──────────────────────────────────────── */}
+      <div className="wiki-content">
+        <div key={`s${step}`} className={`wiki-panel wiki-panel-${dir}`}>
+          {step === 1 && <S1Country  country={country} setCountry={setCountry} />}
+          {step === 2 && selectedCountry && <S2Pathways  c={selectedCountry} />}
+          {step === 3 && selectedCountry && <S3Reality   c={selectedCountry} />}
+          {step === 4 && <S4Profile  profile={profile} setProfile={setProfile} onSkip={jumpToResults} />}
+          {step === 5 && selectedCountry && (
+            <S5Results
+              c={selectedCountry}
+              result={result}
+              widths={widths}
+              navigate={navigate}
+            />
           )}
-        </>
-      ) : (
-        <section className="section empty-state">
-          <p className="mini-copy">Pick a country above to unlock the full Visa Wiki experience.</p>
-        </section>
-      )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* ── Step 1 · Country ─────────────────────────────────────── */
+
+const S1Country = ({ country, setCountry }) => (
+  <div className="wiki-country-grid">
+    {countries.map(c => (
+      <button
+        key={c.name}
+        type="button"
+        className={`wiki-country-card ${country === c.name ? 'selected' : ''}`}
+        onClick={() => setCountry(c.name)}
+      >
+        <div className="wiki-check-ring">
+          {country === c.name && <Check size={13} />}
+        </div>
+        <span className="wiki-flag">{c.flag}</span>
+        <span className="wiki-cname">{c.name}</span>
+        <span className="wiki-ctagline">{COUNTRY_TAGLINES[c.name]}</span>
+        <div className="wiki-cpills">
+          <span className="wiki-cpill" style={{ color: costColor[c.costLevel] }}>
+            Cost: {c.costLevel}
+          </span>
+          <span className="wiki-cpill">{c.allowsGoal.length} paths</span>
+        </div>
+      </button>
+    ))}
+  </div>
+);
+
+/* ── Step 2 · Pathways ────────────────────────────────────── */
+
+const S2Pathways = ({ c }) => (
+  <div className="wiki-path-grid">
+    {Object.entries(c.paths).map(([key, data]) => {
+      const m = PATH_META[key];
+      if (!m) return null;
+      const { Icon } = m;
+      return (
+        <div key={key} className="wiki-path-card">
+          <div className="wiki-path-card-top">
+            <div className="wiki-path-icon-lg" style={{ background: m.bg, color: m.color }}>
+              <Icon size={26} />
+            </div>
+            <div>
+              <h3>{m.label}</h3>
+              <p>{PATH_DESCS[key]}</p>
+            </div>
+          </div>
+          <div className="wiki-path-badges">
+            <span className="wiki-pbadge" style={{ color: costColor[data.cost], borderColor: costColor[data.cost] + '40' }}>
+              Cost: {data.cost}
+            </span>
+            <span className="wiki-pbadge" style={{ color: diffColor[data.difficulty], borderColor: diffColor[data.difficulty] + '40' }}>
+              {data.difficulty}
+            </span>
+          </div>
+          <ul className="wiki-path-reqs">
+            {data.ieltsRequired && (
+              <li><CheckCircle2 size={13} color={m.color} /> IELTS / language test required</li>
+            )}
+            {data.minGPA > 0 && (
+              <li><CheckCircle2 size={13} color={m.color} /> Min. GPA {data.minGPA}</li>
+            )}
+            {data.minExperience > 0 && (
+              <li><CheckCircle2 size={13} color={m.color} /> Min. {data.minExperience} yr experience</li>
+            )}
+          </ul>
+        </div>
+      );
+    })}
+  </div>
+);
+
+/* ── Step 3 · Reality ─────────────────────────────────────── */
+
+const S3Reality = ({ c }) => (
+  <div className="wiki-reality-wrap">
+    <div className="wiki-reality-banner">
+      <ShieldAlert size={28} color="#d97706" style={{ flexShrink: 0, marginTop: 2 }} />
+      <p>
+        These are ground-truth insights about <strong>{c.flag} {c.name}</strong> that most
+        agencies skip or downplay.
+      </p>
+    </div>
+    <div className="wiki-reality-list">
+      {c.realityCheck.map((txt, i) => (
+        <div key={i} className="wiki-reality-item">
+          <div className="wiki-reality-num">{i + 1}</div>
+          <p>{txt}</p>
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
+/* ── Step 4 · Profile ─────────────────────────────────────── */
+
+const S4Profile = ({ profile, setProfile, onSkip }) => {
+  const upd = (k, v) => setProfile(p => ({ ...p, [k]: v }));
+  return (
+    <div className="wiki-profile-wrap">
+      <div className="wiki-profile-hint">
+        <Zap size={16} color="var(--primary)" style={{ flexShrink: 0 }} />
+        <p>Your inputs are used only to calculate scores on the next screen. Signed-in users can save results to their account.</p>
+      </div>
+      <div className="wiki-profile-grid">
+        <div className="wiki-profile-field">
+          <label>Field of Study / Work Domain</label>
+          <select value={profile.fieldOfStudy} onChange={e => upd('fieldOfStudy', e.target.value)}>
+            <option value="stem">STEM (Engineering, CS, Science)</option>
+            <option value="medicine">Medicine / Nursing / Healthcare</option>
+            <option value="business">Business / Finance / MBA</option>
+            <option value="arts">Arts / Humanities / Social Science</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div className="wiki-profile-field">
+          <label>Cumulative GPA (0 – 4.0)</label>
+          <input type="number" step="0.1" min="0" max="4.0" placeholder="e.g. 3.4"
+            value={profile.gpa} onChange={e => upd('gpa', e.target.value)} />
+        </div>
+        <div className="wiki-profile-field">
+          <label>Work Experience (years)</label>
+          <input type="number" min="0" placeholder="e.g. 2"
+            value={profile.experience} onChange={e => upd('experience', e.target.value)} />
+        </div>
+        <div className="wiki-profile-field">
+          <label>English Test Score</label>
+          <select value={profile.englishScore} onChange={e => upd('englishScore', e.target.value)}>
+            <option value="none">Not Taken Yet</option>
+            <option value="low">Below Band 6.0 / Below 60 TOEFL</option>
+            <option value="moderate">Band 6.0–6.5 / 60–79 TOEFL</option>
+            <option value="high">Band 7.0–7.5 / 80–99 TOEFL</option>
+            <option value="exceptional">Band 8.0+ / 100+ TOEFL</option>
+          </select>
+        </div>
+        <div className="wiki-profile-field">
+          <label>Proof of Funds Available</label>
+          <select value={profile.budget} onChange={e => upd('budget', e.target.value)}>
+            <option value="low">Under ₹10L</option>
+            <option value="medium">₹10L – ₹20L</option>
+            <option value="high">₹20L – ₹40L</option>
+            <option value="very_high">₹40L+</option>
+          </select>
+        </div>
+      </div>
+      <button className="wiki-skip-btn" type="button" onClick={onSkip}>
+        Skip — show general results instead
+      </button>
+    </div>
+  );
+};
+
+/* ── Step 5 · Results ─────────────────────────────────────── */
+
+const S5Results = ({ c, result, widths, navigate }) => {
+  if (!result || result.status !== 'evaluated') {
+    /* No profile filled — show fallback */
+    return (
+      <div className="wiki-results-empty">
+        <div className="wiki-results-empty-icon"><BarChart2 size={36} /></div>
+        <h3>No profile data yet</h3>
+        <p>Go back to Step 4 and add a few details to unlock personalised scores.</p>
+        <div className="wiki-path-grid">
+          {Object.entries(c.paths).map(([key, data]) => {
+            const m = PATH_META[key];
+            if (!m) return null;
+            const { Icon } = m;
+            return (
+              <div key={key} className="wiki-path-card">
+                <div className="wiki-path-icon-lg" style={{ background: m.bg, color: m.color }}>
+                  <Icon size={22} />
+                </div>
+                <h3>{m.label}</h3>
+                <div className="wiki-path-badges">
+                  <span className="wiki-pbadge">Cost: {data.cost}</span>
+                  <span className="wiki-pbadge">Difficulty: {data.difficulty}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  const best = result.bestPath;
+  const bm   = PATH_META[best.path] || {};
+
+  return (
+    <div className="wiki-results">
+
+      {/* Hero card */}
+      <div className="wiki-results-hero">
+        <div className="wiki-results-hero-left">
+          <div className="wiki-results-eyebrow">
+            <TrendingUp size={12} /> Best Path · {result.dataConfidence} Confidence
+          </div>
+          <h2 className="wiki-results-path-name">
+            {bm.label || best.path.toUpperCase()}
+          </h2>
+          <p className="wiki-results-reason">{best.primaryReason}</p>
+          {best.strengths.length > 0 && (
+            <ul className="wiki-results-strengths">
+              {best.strengths.slice(0, 3).map((s, i) => (
+                <li key={i}><CheckCircle2 size={13} color="#86efac" /> {s}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="wiki-results-score-block">
+          <div className="wiki-results-score-val" style={{ color: getScoreColor(best.score) }}>
+            {best.score}
+          </div>
+          <div className="wiki-results-score-sub">/ 100</div>
+          <div className="wiki-results-score-lbl">{best.label} Match</div>
+        </div>
+      </div>
+
+      {/* All paths comparison */}
+      <div className="wiki-results-compare">
+        <h4 className="wiki-compare-title">All pathway scores</h4>
+        {result.allPaths.map(path => {
+          const m = PATH_META[path.path];
+          if (!m) return null;
+          const { Icon } = m;
+          const w = widths[path.path] ?? 0;
+          return (
+            <div key={path.path} className={`wiki-compare-row ${path.path === best.path ? 'is-best' : ''}`}>
+              <div className="wiki-compare-left">
+                <div className="wiki-compare-icon" style={{ background: m.bg, color: m.color }}>
+                  <Icon size={14} />
+                </div>
+                <span className="wiki-compare-name">{m.label}</span>
+                {path.path === best.path && <span className="wiki-compare-badge">Best</span>}
+              </div>
+              <div className="wiki-compare-bar-wrap">
+                <div className="wiki-compare-bar">
+                  <div
+                    className="wiki-compare-fill"
+                    style={{ width: `${w}%`, background: m.color }}
+                  />
+                </div>
+              </div>
+              <div className="wiki-compare-score" style={{ color: getScoreColor(path.score) }}>
+                {path.score}%
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Reality recap */}
+      <div className="wiki-results-reality">
+        <h4 className="wiki-compare-title"><Eye size={13} /> Reality recap for {c.flag} {c.name}</h4>
+        <ul className="wiki-reality-recap">
+          {c.realityCheck.map((item, i) => (
+            <li key={i}>
+              <ShieldAlert size={13} color="#d97706" style={{ flexShrink: 0, marginTop: 2 }} />
+              {item}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* CTAs */}
+      <div className="wiki-results-actions">
+        {best.path === 'study' && (
+          <button className="wiki-action primary" onClick={() => navigate('/opportunity-lab')}>
+            Explore Scholarships <ArrowRight size={14} />
+          </button>
+        )}
+        {best.path === 'work' && (
+          <button className="wiki-action primary" onClick={() => navigate('/start')}>
+            Work Route Analysis <ArrowRight size={14} />
+          </button>
+        )}
+        {best.path === 'pr' && (
+          <button className="wiki-action primary" onClick={() => navigate('/start')}>
+            PR Route Analysis <ArrowRight size={14} />
+          </button>
+        )}
+        <button className="wiki-action secondary" onClick={() => navigate('/start')}>
+          Full Multi-Country Report <ArrowRight size={14} />
+        </button>
+      </div>
     </div>
   );
 };

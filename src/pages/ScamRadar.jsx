@@ -1,68 +1,122 @@
 import React from 'react';
-import Card from '../components/Card';
-import { AlertTriangle, Construction, ShieldAlert, CheckCircle, Clock } from 'lucide-react';
+import { AlertTriangle, Construction, ShieldAlert, CheckCircle, Clock, Search, FileWarning } from 'lucide-react';
+// Note: Card component no longer used here; scam cards use plain div with CSS
 import './ScamRadar.css';
+
+const WARNING_SIGNS = [
+  'Agency guarantees visa approval (no one can)',
+  'Upfront fees before any services begin',
+  'No official license or MARN/ICCRC number',
+  'Pressure to pay quickly before "quota closes"',
+  'Only communicates over WhatsApp, never email',
+  'Low-cost admission offers from unknown universities',
+];
+
+const CHECKLIST = [
+  'Do they explain multiple visa pathways?',
+  'Do they provide written agreements?',
+  'Are they registered with a government body?',
+  'Do they show real, verifiable success cases?',
+  'Do they acknowledge your risks honestly?',
+  'Do they give you time to review options?',
+];
+
+const COMING_SOON = [
+  'Agency search & verification engine',
+  'Risk scoring by country & agency type',
+  'Community-reported scam database',
+  'Personalised red-flag alerts',
+];
 
 const ScamRadar = () => {
   return (
     <div className="scam-radar-page animate-fade-in">
+      {/* Header */}
       <div className="scam-header">
-        <h1>Scam Radar</h1>
-        <p className="subtitle">Identify risks before you trust any agency or offer</p>
+        <div className="scam-eyebrow">
+          <ShieldAlert size={14} /> Scam Radar
+        </div>
+        <h1>Identify risks before you trust anyone</h1>
+        <p>Protect yourself from fraudulent agencies and misleading offers with our upcoming intelligence tools.</p>
       </div>
 
-      <div className="scam-content">
-        {/* Section 1: Dev Notice */}
-        <Card className="dev-notice-card">
-          <div className="dev-notice-content">
-            <Construction size={32} className="warning-icon" />
-            <div>
-              <h3>🚧 This section is currently under development.</h3>
-              <p>We are building a system to help users identify scams and avoid misleading offers.</p>
-              <p>It will be available in the next few days.</p>
+      {/* Dev Notice */}
+      <div className="scam-dev-notice">
+        <div className="scam-dev-icon">
+          <Construction size={22} color="#d97706" />
+        </div>
+        <div>
+          <h3>Under active development</h3>
+          <p>We're building a full scam detection engine. For now, use the resources below to protect yourself.</p>
+        </div>
+      </div>
+
+      {/* Info grid */}
+      <div className="scam-grid">
+        {/* Warning signs */}
+        <div className="scam-card">
+          <div className="scam-card-header">
+            <div className="scam-card-icon" style={{ background: '#fee2e2', color: 'var(--danger)' }}>
+              <FileWarning size={18} />
             </div>
+            <h3>Red Flags to Watch For</h3>
           </div>
-        </Card>
-
-        <div className="scam-grid">
-          {/* Section 2: Common Patterns */}
-          <Card className="scam-card patterns-card">
-            <h3><AlertTriangle size={20} className="icon-alert" /> Common Scam Patterns</h3>
-            <ul className="scam-list">
-              <li>Fake job offers with upfront fees</li>
-              <li>Guaranteed PR claims</li>
-              <li>Low-cost admission traps</li>
-              <li>Hidden charges after initial payment</li>
-            </ul>
-          </Card>
-
-          {/* Section 3: Checklist */}
-          <Card className="scam-card checklist-card">
-            <h3><CheckCircle size={20} className="icon-success" /> Before You Trust Any Agency</h3>
-            <ul className="scam-list checklist">
-              <li>Do they guarantee visa approval?</li>
-              <li>Do they explain multiple options?</li>
-              <li>Do they rush payment?</li>
-              <li>Do they hide important details?</li>
-            </ul>
-          </Card>
-
-          {/* Section 4: What's Coming */}
-          <Card className="scam-card coming-soon-card">
-            <h3><Clock size={20} className="icon-info" /> What's Coming</h3>
-            <ul className="scam-list features">
-              <li>Agency search system</li>
-              <li>Risk scoring</li>
-              <li>User reports</li>
-              <li>Personalized warnings</li>
-            </ul>
-          </Card>
+          <ul className="scam-list">
+            {WARNING_SIGNS.map((sign, i) => (
+              <li key={i} className="scam-list-item warning">
+                <AlertTriangle size={13} className="scam-item-icon" />
+                {sign}
+              </li>
+            ))}
+          </ul>
         </div>
 
-        {/* CTA */}
-        <div className="scam-cta">
-          <ShieldAlert size={28} className="cta-icon" />
+        {/* Checklist */}
+        <div className="scam-card">
+          <div className="scam-card-header">
+            <div className="scam-card-icon" style={{ background: 'var(--success-bg)', color: 'var(--success)' }}>
+              <CheckCircle size={18} />
+            </div>
+            <h3>Before You Trust an Agency</h3>
+          </div>
+          <ul className="scam-list">
+            {CHECKLIST.map((item, i) => (
+              <li key={i} className="scam-list-item check">
+                <CheckCircle size={13} className="scam-item-icon" />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Coming soon */}
+        <div className="scam-card scam-card-coming">
+          <div className="scam-card-header">
+            <div className="scam-card-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}>
+              <Clock size={18} />
+            </div>
+            <h3>Coming Soon</h3>
+          </div>
+          <ul className="scam-list">
+            {COMING_SOON.map((item, i) => (
+              <li key={i} className="scam-list-item upcoming">
+                <Search size={13} className="scam-item-icon" />
+                {item}
+              </li>
+            ))}
+          </ul>
+          <div className="scam-coming-notice">
+            <p>Be notified when Scam Radar launches — check back soon.</p>
+          </div>
+        </div>
+      </div>
+
+      {/* CTA */}
+      <div className="scam-cta">
+        <ShieldAlert size={24} />
+        <div>
           <h2>Stay informed. Stay safe.</h2>
+          <p>Until Scam Radar is live, always verify agencies through official government portals and never pay upfront fees without a signed contract.</p>
         </div>
       </div>
     </div>

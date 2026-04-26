@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowRight, ChevronDown, CheckCircle2, ShieldAlert, List, Zap, SkipForward } from 'lucide-react';
 import '../pages/VisaWiki.css';
+/* WikiOnboarding shares VisaWiki styles for consistency */
 
 const WikiOnboarding = ({ onComplete }) => {
   const [step, setStep] = useState(1);

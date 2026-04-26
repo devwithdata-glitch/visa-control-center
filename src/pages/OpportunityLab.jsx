@@ -1,15 +1,7 @@
 import React, { useState } from 'react';
 import { useVisaFlow } from '../context/VisaFlowContext';
 import { generateLabRecommendations } from '../engine/opportunityEngine';
-import {
-  Search,
-  Award,
-  CheckCircle2,
-  Navigation,
-  Zap,
-  XCircle
-} from 'lucide-react';
-import './VisaWiki.css';
+import { Search, Award, CheckCircle2, Navigation, Zap, XCircle, Filter } from 'lucide-react';
 import './OpportunityLab.css';
 
 const fundingPalette = {
@@ -25,7 +17,7 @@ const formatDaysLeft = (days) => {
   return `${days} days left`;
 };
 
-const capitalize = (value) => value ? value.charAt(0).toUpperCase() + value.slice(1) : '';
+const capitalize = (v) => v ? v.charAt(0).toUpperCase() + v.slice(1) : '';
 
 const OpportunityLab = () => {
   const { flowData } = useVisaFlow();
@@ -33,9 +25,12 @@ const OpportunityLab = () => {
   const [filterCountry, setFilterCountry] = useState('all');
 
   const user = flowData || {};
-  const isProfileIncomplete = !user.gpa && !user.experience && !user.budget;
+  const isProfileIncomplete = !user.gpa && !user.experience && (!user.englishScore || user.englishScore === 'none');
 
   let rawEvaluations = generateLabRecommendations(user);
+  // Drop entries whose deadline passed more than 60 days ago — they're no longer actionable
+  const cutoff = Date.now() - 60 * 24 * 60 * 60 * 1000;
+  rawEvaluations = rawEvaluations.filter(e => !e.daysUntilDeadline || e.daysUntilDeadline > -60);
   if (filterLevel !== 'all') rawEvaluations = rawEvaluations.filter(e => e.level === filterLevel);
   if (filterCountry !== 'all') rawEvaluations = rawEvaluations.filter(e => e.country.toLowerCase() === filterCountry.toLowerCase());
 
@@ -44,43 +39,25 @@ const OpportunityLab = () => {
 
   const renderCard = (opp, isHero = false) => {
     const fundingMeta = fundingPalette[opp.funding?.toLowerCase()] || { bg: '#f1f5f9', color: '#475569' };
+    const scoreColor = opp.matchScore >= 80 ? '#16a34a' : opp.matchScore >= 50 ? '#f59e0b' : '#dc2626';
+
     return (
-      <article
-        key={opp.id}
-        className="opp-card animate-fade-in"
-        style={{
-          padding: isHero ? '2.5rem' : '2rem',
-          border: isHero ? '2px solid rgba(59, 130, 246, 0.35)' : '1px solid #e2e8f0',
-          background: '#ffffff',
-          borderRadius: '24px',
-          boxShadow: isHero ? '0 18px 40px rgba(15, 23, 42, 0.12)' : '0 6px 16px rgba(15, 23, 42, 0.08)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '1rem',
-          position: 'relative'
-        }}
-      >
+      <article key={opp.id} className={`opp-card animate-fade-in ${isHero ? 'opp-card-hero' : ''}`}>
         <div className="opp-card-match">
-          <span className="opp-match-score" style={{ color: opp.matchScore >= 80 ? '#16a34a' : opp.matchScore >= 50 ? '#f59e0b' : '#dc2626' }}>
-            {opp.matchScore}%
-          </span>
+          <span className="opp-match-score" style={{ color: scoreColor }}>{opp.matchScore}%</span>
           <span className="opp-match-label">Match</span>
         </div>
 
         <div className="opp-card-topline">
-          <div>
+          <div className="opp-card-titles">
             <h3>{opp.title}</h3>
-            <p className="opp-card-meta">
-              {opp.country} · {capitalize(opp.level)} · {capitalize(opp.type)}
-            </p>
+            <p className="opp-card-meta">{opp.country} · {capitalize(opp.level)} · {capitalize(opp.type)}</p>
           </div>
           <div className="opp-card-badges">
             <span className="opp-funding-pill" style={{ background: fundingMeta.bg, color: fundingMeta.color }}>
               {capitalize(opp.funding)}
             </span>
-            {opp.isDeadlineSoon && (
-              <span className="opp-deadline-pill">Deadline Soon</span>
-            )}
+            {opp.isDeadlineSoon && <span className="opp-deadline-pill">Deadline Soon</span>}
           </div>
         </div>
 
@@ -99,7 +76,7 @@ const OpportunityLab = () => {
             <h4>Benefits</h4>
             <ul>
               {opp.benefits.slice(0, 3).map((benefit, idx) => (
-                <li key={`benefit-${idx}`}><CheckCircle2 size={14} /> {benefit}</li>
+                <li key={idx}><CheckCircle2 size={13} /> {benefit}</li>
               ))}
             </ul>
           </div>
@@ -107,37 +84,36 @@ const OpportunityLab = () => {
             <h4>Requirements</h4>
             <ul>
               {opp.requirements.slice(0, 2).map((req, idx) => (
-                <li key={`req-${idx}`}>{req}</li>
+                <li key={idx}>{req}</li>
               ))}
             </ul>
           </div>
         </div>
 
         <div className="opp-card-explanation">
-          <CheckCircle2 size={16} />
+          <CheckCircle2 size={15} />
           <p>{opp.explanation}</p>
         </div>
 
         <div className="opp-card-tags">
           {opp.tags.map((tag, idx) => (
-            <span key={`${tag}-${idx}`} className="opp-tag-pill">
-              {tag}
-            </span>
+            <span key={idx} className="opp-tag-pill">{tag}</span>
           ))}
         </div>
 
         <div className="opp-card-footer">
           <div className="opp-award">
-            <Award size={18} /> <span>{opp.amount}</span>
+            <Award size={16} />
+            <span>{opp.amount}</span>
           </div>
           <a
-            className="btn-premium opp-apply-btn"
+            className="opp-apply-btn"
             href={opp.officialLink}
             target="_blank"
             rel="noreferrer"
             title="You will be redirected to the official application page"
           >
-            Apply <Navigation size={14} />
+            Apply <Navigation size={13} />
           </a>
         </div>
       </article>
@@ -145,99 +121,84 @@ const OpportunityLab = () => {
   };
 
   return (
-    <div className="wiki-page-premium animate-fade-in opp-page" style={{ backgroundColor: '#f8fafc', minHeight: '100vh', padding: '4rem 0' }}>
-      <div className="wiki-container">
-        <header style={{ textAlign: 'center', marginBottom: '4rem' }}>
-          <h1 style={{ fontSize: '3.5rem', fontWeight: '900', color: '#0f172a', letterSpacing: '-0.02em', marginBottom: '1rem' }}>
-            Opportunity <span style={{ color: '#3b82f6' }}>Lab</span>
-          </h1>
-          <p style={{ fontSize: '1.25rem', color: '#475569', maxWidth: '650px', margin: '0 auto', lineHeight: '1.6' }}>
-            Your centralized recommendation engine automatically tracks competitive scholarships, fellowships, and work pathways scored directly against your profile.
-          </p>
-        </header>
+    <div className="opp-page animate-fade-in">
+      {/* Header */}
+      <header className="opp-header">
+        <h1>Opportunity <span>Lab</span></h1>
+        <p>Your recommendation engine tracks competitive scholarships and fellowships, scored against your profile automatically.</p>
+      </header>
 
-        {isProfileIncomplete && (
-          <div className="premium-card animate-fade-in" style={{ textAlign: 'center', padding: '3rem 2rem', border: '2px solid #e2e8f0', background: '#ffffff', marginBottom: '4rem' }}>
-            <h2 style={{ fontSize: '1.8rem', color: '#0f172a', marginBottom: '1rem' }}>We need your parameters to run the engine.</h2>
-            <p style={{ fontSize: '1.1rem', color: '#475569', marginBottom: '2rem' }}>
-              Currently showing fallback listings. Visit VisaWiki or the /start funnel to add GPA, budget, and experience so we can personalize the scores.
-            </p>
+      {/* Profile incomplete notice */}
+      {isProfileIncomplete && (
+        <div className="opp-notice animate-fade-in">
+          <div className="opp-notice-inner">
+            <h3>Set your profile to personalize scores</h3>
+            <p>Currently showing fallback listings. Visit <strong>Visa Wiki</strong> or the <strong>Start</strong> flow to add GPA, budget, and experience.</p>
           </div>
-        )}
-
-        <div className="premium-card filter-container" style={{ padding: '1.5rem', marginBottom: '4rem', display: 'flex', flexWrap: 'wrap', gap: '1.5rem', alignItems: 'center', background: '#ffffff' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontWeight: '600', color: '#334155' }}>
-            <Search size={20} /> Filter Engine:
-          </div>
-          <select
-            className="premium-select"
-            value={filterLevel}
-            onChange={(e) => setFilterLevel(e.target.value)}
-            style={{ minWidth: '200px', background: '#f8fafc' }}
-          >
-            <option value="all">All Levels</option>
-            <option value="UG">UG (Undergraduate)</option>
-            <option value="PG">PG (Master’s)</option>
-            <option value="PhD">PhD</option>
-          </select>
-          <select
-            className="premium-select"
-            value={filterCountry}
-            onChange={(e) => setFilterCountry(e.target.value)}
-            style={{ minWidth: '200px', background: '#f8fafc' }}
-          >
-            <option value="all">All Available Destinations</option>
-            <option value="United States">United States</option>
-            <option value="United Kingdom">United Kingdom</option>
-            <option value="Canada">Canada</option>
-            <option value="Germany">Germany</option>
-            <option value="Australia">Australia</option>
-            <option value="Netherlands">Netherlands</option>
-            <option value="France">France</option>
-            <option value="Sweden">Sweden</option>
-          </select>
         </div>
+      )}
 
-        {topMatches.length > 0 ? (
-          <div style={{ marginBottom: '5rem' }}>
-            <h2 style={{ fontSize: '2rem', fontWeight: '800', color: '#0f172a', marginBottom: '2rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <Zap color="#3b82f6" size={28} /> Best Matches For You
-            </h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '2rem' }}>
-              {topMatches.map(opp => renderCard(opp, true))}
-            </div>
-          </div>
-        ) : (
-          !isProfileIncomplete && (
-            <div className="premium-card animate-fade-in" style={{ padding: '3rem', border: '1px solid #fecaca', background: '#fef2f2', marginBottom: '5rem', display: 'flex', alignItems: 'flex-start', gap: '1.5rem' }}>
-              <XCircle size={32} color="#dc2626" />
-              <div>
-                <h3 style={{ fontSize: '1.6rem', color: '#991b1b', margin: '0 0 0.5rem 0' }}>No optimal matches cleared the 80% threshold.</h3>
-                <p style={{ color: '#b91c1c', fontSize: '1.1rem', margin: '0 0 1.5rem 0', lineHeight: '1.6' }}>
-                  Based on your current GPA and experience, nothing scored high enough. Boost your profile (GPA, IELTS, experience) and refresh the filters.
-                </p>
-              </div>
-            </div>
-          )
-        )}
-
-        {otherMatches.length > 0 && (
-          <section>
-            <h2 style={{ fontSize: '1.8rem', fontWeight: '800', color: '#0f172a', marginBottom: '2rem', paddingLeft: '1rem', borderLeft: '4px solid #cbd5e1' }}>
-              All Tracked Opportunities
-            </h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '2rem' }}>
-              {otherMatches.map(opp => renderCard(opp, false))}
-            </div>
-          </section>
-        )}
-
-        {rawEvaluations.length === 0 && (
-          <div style={{ textAlign: 'center', padding: '4rem', color: '#64748b', fontSize: '1.2rem' }}>
-            Zero results matched your filters. Reset the selectors to view more opportunities.
-          </div>
-        )}
+      {/* Filters */}
+      <div className="opp-filters">
+        <div className="opp-filter-label">
+          <Filter size={16} /> Filters
+        </div>
+        <select className="opp-select" value={filterLevel} onChange={e => setFilterLevel(e.target.value)}>
+          <option value="all">All Levels</option>
+          <option value="UG">UG (Undergraduate)</option>
+          <option value="PG">PG (Master's)</option>
+          <option value="PhD">PhD</option>
+        </select>
+        <select className="opp-select" value={filterCountry} onChange={e => setFilterCountry(e.target.value)}>
+          <option value="all">All Destinations</option>
+          <option value="United States">United States</option>
+          <option value="United Kingdom">United Kingdom</option>
+          <option value="Canada">Canada</option>
+          <option value="Germany">Germany</option>
+          <option value="Australia">Australia</option>
+          <option value="Netherlands">Netherlands</option>
+          <option value="France">France</option>
+          <option value="Sweden">Sweden</option>
+        </select>
       </div>
+
+      {/* Top matches */}
+      {topMatches.length > 0 ? (
+        <section className="opp-section">
+          <h2 className="opp-section-title">
+            <Zap size={22} color="var(--primary)" /> Best Matches For You
+          </h2>
+          <div className="opp-grid">
+            {topMatches.map(opp => renderCard(opp, true))}
+          </div>
+        </section>
+      ) : (
+        !isProfileIncomplete && (
+          <div className="opp-no-match">
+            <XCircle size={28} color="var(--danger)" />
+            <div>
+              <h3>No optimal matches cleared the 75% threshold</h3>
+              <p>Based on your profile, nothing scored high enough. Boost your GPA, IELTS score, or experience and try again.</p>
+            </div>
+          </div>
+        )
+      )}
+
+      {/* All tracked */}
+      {otherMatches.length > 0 && (
+        <section className="opp-section">
+          <h2 className="opp-section-title opp-section-title-muted">All Tracked Opportunities</h2>
+          <div className="opp-grid">
+            {otherMatches.map(opp => renderCard(opp, false))}
+          </div>
+        </section>
+      )}
+
+      {rawEvaluations.length === 0 && (
+        <div className="opp-empty">
+          Zero results matched your filters. Reset the selectors to view more opportunities.
+        </div>
+      )}
     </div>
   );
 };

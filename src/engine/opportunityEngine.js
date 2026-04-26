@@ -20,7 +20,7 @@ const fundingBoost = {
 export function evaluateOpportunity(user, opp) {
   let score = 40;
   const uGPA = user.gpa ? parseFloat(user.gpa) : 0;
-  const uEng = user.englishTest && user.englishTest !== 'none';
+  const uEng = user.englishScore && user.englishScore !== 'none';
   const tags = opp.tags ? [...opp.tags] : [];
   let explanation = '';
 

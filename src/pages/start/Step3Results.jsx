@@ -1,285 +1,320 @@
+import { useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useVisaFlow } from '../../context/VisaFlowContext';
+import { useAuth } from '../../context/AuthContext';
 import { getRecommendations } from '../../engine/recommendation';
-import { ArrowRight } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+import { ArrowRight, TrendingUp, Lightbulb, Globe, BookmarkCheck, Bookmark } from 'lucide-react';
+import './Start.css';
+
+const GOAL_LABELS = {
+  study: 'Academic Possibility Report',
+  work: 'Work Opportunity Analysis',
+  pr: 'Permanent Residency Analysis',
+};
+
+const GOAL_SUBTITLES = {
+  study: 'University admissions and student visa viability by destination',
+  work: 'Skilled employment pathways scored against your profile',
+  pr: 'Long-term residency and settlement suitability across nations',
+};
+
+const getJobPortal = (countryName) => {
+  switch (countryName) {
+    case 'Germany': return 'https://www.make-it-in-germany.com';
+    case 'United Kingdom': return 'https://www.gov.uk/find-a-job';
+    case 'Canada': return 'https://www.jobbank.gc.ca';
+    default: return 'https://www.linkedin.com/jobs/';
+  }
+};
+
+const getPrContext = (countryName) => {
+  switch (countryName) {
+    case 'Canada': return 'Canada uses the Express Entry CRS system. Scoring above 500 typically requires high language proficiency, a Master\'s degree, and age under 30.';
+    case 'Australia': return 'Australia\'s SkillSelect requires nominating an occupation on the skilled list and passing a rigorous points test that prioritises English and state sponsorship.';
+    case 'United Kingdom': return 'The UK requires 5 uninterrupted years on a Skilled Worker visa before qualifying for Indefinite Leave to Remain (ILR). Points-based system prioritises salary threshold, job offer, and English.';
+    case 'USA': return 'US Green Card (EB category) for Indian nationals faces severe backlogs — EB-2/EB-3 wait times exceed 10–15 years. EB-1A (extraordinary ability) is the fastest realistic route.';
+    case 'Germany': return 'Germany allows PR (Settlement Permit) typically after 21–33 months on an EU Blue Card, subject to B1/A1 German language proof.';
+    default: return `${countryName} operates strict immigration quotas prioritising documented experience and extensive credentials.`;
+  }
+};
+
+const getScoreColor = (score) => {
+  if (score >= 70) return 'var(--success)';
+  if (score >= 45) return 'var(--warning)';
+  return 'var(--danger)';
+};
 
 export default function Step3Results() {
   const navigate = useNavigate();
   const { flowData } = useVisaFlow();
+  const { user } = useAuth();
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  if (!flowData.goal) {
-    return <Navigate to="/start" replace />;
-  }
+  if (!flowData.goal) return <Navigate to="/start" replace />;
 
   const resultData = getRecommendations(flowData);
   const rankings = resultData?.rankings || [];
-  
+
+  const handleSave = async () => {
+    if (!user) { navigate('/login'); return; }
+    setSaving(true);
+    const best = rankings[0];
+    await supabase.from('saved_analyses').insert({
+      user_id: user.id,
+      goal: flowData.goal,
+      top_country: best?.country,
+      top_score: best?.score,
+      confidence: resultData.confidence,
+      profile_snapshot: flowData,
+      rankings: rankings.slice(0, 5),
+    });
+    setSaved(true);
+    setSaving(false);
+  };
+
   if (!rankings || rankings.length === 0) {
     return (
-      <div style={{ textAlign: 'center', padding: '4rem', fontFamily: 'Helvetica, Arial, sans-serif' }}>
-        <h2>No evaluation results available</h2>
-        <p>Return and ensure profile inputs are defined.</p>
-        <button onClick={() => navigate('/start/profile')} style={{ padding: '0.8rem 2rem', marginTop: '1rem', background: '#000', color: '#fff', border: 'none', cursor: 'pointer' }}>
-          Return to Profile
+      <div style={{ textAlign: 'center', padding: '4rem 2rem' }}>
+        <h2 style={{ color: 'var(--text-primary)', marginBottom: '1rem' }}>No results available</h2>
+        <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem' }}>Return and ensure your profile inputs are filled in.</p>
+        <button className="results-cta-primary" onClick={() => navigate('/start/profile')}>
+          ← Return to Profile
         </button>
       </div>
     );
   }
 
   const bestMatch = rankings[0];
+  const goal = flowData.goal;
 
-  const getJobPortal = (countryName) => {
-    switch (countryName) {
-      case 'Germany': return 'https://www.make-it-in-germany.com';
-      case 'United Kingdom': return 'https://www.gov.uk/find-a-job';
-      case 'Canada': return 'https://www.jobbank.gc.ca';
-      default: return 'https://www.linkedin.com/jobs/';
-    }
-  };
+  // Build profile summary pills
+  const budgetLabel = { low: '<₹10L', medium: '₹10–20L', high: '₹20–40L', very_high: '₹40L+' };
+  const metaPills = [];
+  if (goal === 'study') {
+    if (flowData.fieldOfStudy) metaPills.push(flowData.fieldOfStudy === 'stem' ? 'STEM' : flowData.fieldOfStudy.charAt(0).toUpperCase() + flowData.fieldOfStudy.slice(1));
+    if (flowData.qualification) metaPills.push(flowData.qualification.charAt(0).toUpperCase() + flowData.qualification.slice(1));
+    if (flowData.gpa) metaPills.push(`GPA ${flowData.gpa}`);
+    if (flowData.englishScore && flowData.englishScore !== 'none') metaPills.push(`English: ${flowData.englishScore.charAt(0).toUpperCase() + flowData.englishScore.slice(1)}`);
+    if (flowData.budget) metaPills.push(`Funds: ${budgetLabel[flowData.budget] || flowData.budget}`);
+  } else if (goal === 'work') {
+    if (flowData.experience) metaPills.push(`${flowData.experience} yrs exp`);
+    if (flowData.domain) metaPills.push(flowData.domain.charAt(0).toUpperCase() + flowData.domain.slice(1));
+    if (flowData.hasJobOffer === 'yes') metaPills.push('Job Offer: Yes');
+    if (flowData.englishScore && flowData.englishScore !== 'none') metaPills.push(`English: ${flowData.englishScore.charAt(0).toUpperCase() + flowData.englishScore.slice(1)}`);
+  } else if (goal === 'pr') {
+    if (flowData.age) metaPills.push(`Age ${flowData.age}`);
+    if (flowData.education) metaPills.push(flowData.education.charAt(0).toUpperCase() + flowData.education.slice(1));
+    if (flowData.experience) metaPills.push(`${flowData.experience} yrs exp`);
+    if (flowData.englishScore) metaPills.push(`English: ${flowData.englishScore.charAt(0).toUpperCase() + flowData.englishScore.slice(1)}`);
+    if (flowData.frenchLanguage && flowData.frenchLanguage !== 'none') metaPills.push(`French: ${flowData.frenchLanguage.charAt(0).toUpperCase() + flowData.frenchLanguage.slice(1)}`);
+  }
 
-  const getPrContext = (countryName) => {
-    switch (countryName) {
-      case 'Canada': return 'Canada utilizes the Express Entry CRS (Comprehensive Ranking System). Scoring above 500 points generally requires maximum language proficiency, a Master’s degree, and prime age (under 30).';
-      case 'Australia': return 'Australia relies on the SkillSelect system. You must nominate a profession on the skilled occupation list and pass a rigorous points test prioritizing superior English and local state sponsorship.';
-      case 'United Kingdom': return 'The UK doesn\'t have a direct "points-based PR draw" like Canada. You generally need to work on a Tier 2/Skilled Worker visa for 5 uninterrupted years before qualifying for ILR (Indefinite Leave to Remain).';
-      case 'Germany': return 'Germany allows transitioned PR (Settlement Permit) usually after 21-33 months of working on an EU Blue Card, provided you can demonstrate German language proficiency (B1/A1 respectively).';
-      default: return `${countryName} operates strict immigration quotas prioritizing high-tier documentation and extensive local experience over direct independent entries.`;
-    }
-  };
+  const allDirectives = Array.from(new Set(rankings.flatMap(r => r?.improvements || [])));
 
-  // Shared Styles to enforce a strict Black & White Formal Document Aesthetic
-  const docStyle = {
-    maxWidth: '850px',
-    margin: '3rem auto',
-    padding: '4rem 5rem',
-    backgroundColor: '#ffffff',
-    color: '#000000',
-    fontFamily: '"Times New Roman", Times, serif',
-    lineHeight: '1.7',
-    boxShadow: '0 10px 40px rgba(0,0,0,0.08)',
-    borderTop: '8px solid #000'
-  };
-
-  const headerStyle = {
-    fontFamily: 'Helvetica, Arial, sans-serif',
-    borderBottom: '2px solid #000',
-    paddingBottom: '1.5rem',
-    marginBottom: '2.5rem'
-  };
-
-  const sectionLabelStyle = {
-    fontFamily: 'Helvetica, Arial, sans-serif',
-    fontSize: '1.25rem',
-    fontWeight: 'bold',
-    textTransform: 'uppercase',
-    letterSpacing: '1px',
-    margin: '3rem 0 1rem 0',
-    borderBottom: '1px solid #ccc',
-    paddingBottom: '0.5rem'
-  };
-
-  const buttonStyle = {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.5rem',
-    background: '#000',
-    color: '#fff',
-    border: 'none',
-    padding: '1rem 2rem',
-    fontSize: '1.1rem',
-    fontFamily: 'Helvetica, Arial, sans-serif',
-    fontWeight: 'bold',
-    cursor: 'pointer',
-    marginTop: '2rem'
-  };
-
-  const WorkLayout = () => (
-    <div className="animate-fade-in" style={docStyle}>
-      <div style={headerStyle}>
-        <div style={{ fontSize: '0.9rem', textTransform: 'uppercase', letterSpacing: '2px', color: '#555', marginBottom: '1rem' }}>Official Evaluation Document</div>
-        <h1 style={{ fontSize: '2.5rem', margin: '0 0 0.5rem 0', letterSpacing: '-0.02em' }}>Work Opportunity Analysis</h1>
-        <p style={{ margin: 0, fontSize: '1.2rem', color: '#555' }}>A strategic breakdown of verified international employment prospects.</p>
-      </div>
-
-      <div style={{ marginBottom: '2rem' }}>
-        <strong>Applicant Domain:</strong> {flowData.domain.toUpperCase()} <br />
-        <strong>Years of Experience:</strong> {flowData.experience} Years <br />
-        <strong>Language Bracket:</strong> {flowData.englishLevel.toUpperCase()} <br />
-        <strong>Confidence Interval:</strong> {resultData.confidence}
-      </div>
-
-      <h2 style={sectionLabelStyle}>1. Primary Recommended Jurisdiction: {bestMatch?.country}</h2>
-      <p style={{ fontSize: '1.2rem' }}>
-        Based on the profile inputs, <strong>{bestMatch?.country}</strong> represents the highest statistical viability at <strong>{bestMatch?.score}% ({bestMatch?.label})</strong>.
-      </p>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem', marginTop: '2rem' }}>
-        <div>
-          <strong style={{ fontFamily: 'Helvetica, Arial, sans-serif', display: 'block', marginBottom: '0.5rem' }}>Favorable Indicators:</strong>
-          <ul style={{ paddingLeft: '1.2rem', margin: 0 }}>
-            {bestMatch?.reasons?.map((r, i) => <li key={i} style={{ marginBottom: '0.5rem' }}>{r}</li>)}
-          </ul>
-        </div>
-        <div>
-          <strong style={{ fontFamily: 'Helvetica, Arial, sans-serif', display: 'block', marginBottom: '0.5rem' }}>Systemic Barriers:</strong>
-          <ul style={{ paddingLeft: '1.2rem', margin: 0 }}>
-            {bestMatch?.risks?.map((r, i) => <li key={i} style={{ marginBottom: '0.5rem' }}>{r}</li>)}
-          </ul>
-        </div>
-      </div>
-
-      <h2 style={sectionLabelStyle}>2. Comparative Analysis (Alternatives)</h2>
-      {rankings.slice(1).map((match, i) => (
-        <div key={i} style={{ marginBottom: '1.5rem' }}>
-          <strong style={{ fontSize: '1.1rem' }}>{i + 1}. {match?.country} — {match?.score}% ({match?.label})</strong>
-          <p style={{ margin: '0.2rem 0 0 0', color: '#444' }}>{match?.improvements?.[0] || 'Alternative corporate sponsorship pathway available.'}</p>
-        </div>
-      ))}
-
-      <h2 style={sectionLabelStyle}>3. Actionable Directives</h2>
-      <p style={{ fontStyle: 'italic', marginBottom: '1rem' }}>The engine advises the following corrective approaches prior to submitting corporate applications:</p>
-      <ul style={{ paddingLeft: '1.2rem' }}>
-        {Array.from(new Set(rankings.flatMap(r => r?.improvements || []))).map((imp, idx) => (
-          <li key={idx} style={{ marginBottom: '0.5rem' }}>{imp}</li>
-        ))}
-      </ul>
-
-      <h2 style={sectionLabelStyle}>4. Official Government Portals</h2>
-      <p>Sponsorship must strictly adhere to authenticated employer registries. Execute job searches exclusively through authorized domains:</p>
-      <a href={getJobPortal(bestMatch?.country)} target="_blank" rel="noreferrer" style={{ fontSize: '1.1rem', color: '#000', fontWeight: 'bold' }}>
-        &rarr; {getJobPortal(bestMatch?.country)}
-      </a>
-
-      <div style={{ textAlign: 'center', marginTop: '3rem' }}>
-        <button onClick={() => window.open(getJobPortal(bestMatch?.country), '_blank')} style={buttonStyle}>
-          Access {bestMatch?.country} Portal <ArrowRight size={18} />
-        </button>
-      </div>
-    </div>
-  );
-
-  const PrLayout = () => (
-    <div className="animate-fade-in" style={docStyle}>
-      <div style={headerStyle}>
-        <div style={{ fontSize: '0.9rem', textTransform: 'uppercase', letterSpacing: '2px', color: '#555', marginBottom: '1rem' }}>Official Evaluation Document</div>
-        <h1 style={{ fontSize: '2.5rem', margin: '0 0 0.5rem 0', letterSpacing: '-0.02em' }}>Permanent Residency (PR) Analysis</h1>
-        <p style={{ margin: 0, fontSize: '1.2rem', color: '#555' }}>Comparative demographic scoring and long-term residency viability.</p>
-      </div>
-
-      <div style={{ marginBottom: '2rem' }}>
-        <strong>Applicant Age:</strong> {flowData.age} <br />
-        <strong>Highest Degree:</strong> {flowData.education.toUpperCase()} <br />
-        <strong>Skilled Experience:</strong> {flowData.experience} Years <br />
-        <strong>Language Score Bracket:</strong> {flowData.englishScore.toUpperCase()}
-      </div>
-
-      <h2 style={sectionLabelStyle}>1. Aggregate Summary</h2>
-      <p style={{ fontSize: '1.2rem' }}>
-        The engine identifies <strong>{bestMatch?.country}</strong> as the optimal PR pathway, currently mapping at a <strong>{bestMatch?.score}% ({bestMatch?.label})</strong> systemic match against standardized matrices.
-      </p>
-
-      <h2 style={sectionLabelStyle}>2. Comprehensive Country Evaluations</h2>
-      {rankings.map((country, idx) => (
-        <div key={idx} style={{ marginBottom: '3rem', borderLeft: '3px solid #000', paddingLeft: '1.5rem' }}>
-          <h3 style={{ fontFamily: 'Helvetica, Arial, sans-serif', fontSize: '1.4rem', margin: '0 0 0.5rem 0' }}>{country.country} (Score: {country.score}%)</h3>
-          <p style={{ margin: '0 0 1rem 0', fontStyle: 'italic', color: '#444' }}>
-            <strong>How PR works here:</strong> {getPrContext(country.country)}
-          </p>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
-            <div>
-              <strong style={{ fontFamily: 'Helvetica, Arial, sans-serif', fontSize: '0.9rem', textTransform: 'uppercase' }}>Profile Alignment</strong>
-              <ul style={{ paddingLeft: '1.2rem', margin: '0.5rem 0' }}>
-                {country.reasons.map((r, i) => <li key={`r-${i}`}>{r}</li>)}
-              </ul>
+  return (
+    <div className="results-page animate-fade-in">
+      {/* Header */}
+      <div className="results-header">
+        <div className="results-header-inner">
+          <div className="results-eyebrow">Evaluation Report · {resultData.confidence} Confidence</div>
+          <h1 className="results-title">{GOAL_LABELS[goal] || 'Results'}</h1>
+          <p className="results-subtitle">{GOAL_SUBTITLES[goal]}</p>
+          {metaPills.length > 0 && (
+            <div className="results-meta">
+              {metaPills.map((pill, i) => (
+                <span key={i} className="results-meta-pill">{pill}</span>
+              ))}
             </div>
-            <div>
-              <strong style={{ fontFamily: 'Helvetica, Arial, sans-serif', fontSize: '0.9rem', textTransform: 'uppercase' }}>Points Deficiencies</strong>
-              <ul style={{ paddingLeft: '1.2rem', margin: '0.5rem 0' }}>
-                {country.risks.length > 0 ? country.risks.map((r, i) => <li key={`rk-${i}`}>{r}</li>) : <li>No critical points deductions mapped.</li>}
-              </ul>
+          )}
+        </div>
+      </div>
+
+      {/* Top Match */}
+      <div className="result-top-card">
+        <div className="result-rank-badge">
+          <TrendingUp size={13} /> Top Match
+        </div>
+        <div className="result-country-name">{bestMatch?.country}</div>
+        <div className="result-score-row">
+          <div style={{ lineHeight: 1 }}>
+            <div className="result-score-value" style={{ color: getScoreColor(bestMatch?.score) }}>
+              {bestMatch?.score}%
             </div>
+            <div className="result-score-label">viability score</div>
           </div>
+          {bestMatch?.label && (
+            <span className="result-score-tag">{bestMatch.label}</span>
+          )}
+        </div>
+        <div className="result-score-bar">
+          <div className="result-score-fill" style={{ width: `${bestMatch?.score || 0}%`, background: `linear-gradient(90deg, ${getScoreColor(bestMatch?.score)}, var(--primary))` }} />
+        </div>
 
-          <strong style={{ fontFamily: 'Helvetica, Arial, sans-serif', fontSize: '0.9rem', textTransform: 'uppercase' }}>Strategic Improvements Required:</strong>
-          <ul style={{ paddingLeft: '1.2rem', margin: '0.5rem 0' }}>
-            {country.improvements.map((imp, i) => <li key={`imp-${i}`}>{imp}</li>)}
+        <div className="result-two-col">
+          <div>
+            <div className="result-col-title">Strengths</div>
+            <ul className="result-list strengths">
+              {(bestMatch?.reasons || []).map((r, i) => <li key={i}>{r}</li>)}
+            </ul>
+          </div>
+          <div>
+            <div className="result-col-title">Risks</div>
+            <ul className="result-list risks">
+              {(bestMatch?.risks || []).length > 0
+                ? (bestMatch.risks || []).map((r, i) => <li key={i}>{r}</li>)
+                : <li style={{ color: 'var(--success)' }}>No critical blockers identified</li>
+              }
+            </ul>
+          </div>
+        </div>
+
+        <div style={{ marginTop: '1.25rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          {goal === 'study' && bestMatch?.costRange && (
+            <div style={{ flex: 1, minWidth: '160px', padding: '0.75rem 1rem', background: 'var(--bg-color)', borderRadius: '10px', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+              <strong style={{ color: 'var(--text-primary)', display: 'block', marginBottom: '2px' }}>Annual Cost</strong>
+              {bestMatch.costRange}
+            </div>
+          )}
+          {bestMatch?.processingTime && (
+            <div style={{ flex: 1, minWidth: '160px', padding: '0.75rem 1rem', background: 'var(--bg-color)', borderRadius: '10px', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+              <strong style={{ color: 'var(--text-primary)', display: 'block', marginBottom: '2px' }}>Processing Time</strong>
+              {bestMatch.processingTime}
+            </div>
+          )}
+        </div>
+
+        {goal === 'work' && (
+          <div style={{ marginTop: '1.25rem' }}>
+            <a href={getJobPortal(bestMatch?.country)} target="_blank" rel="noreferrer" className="results-cta-primary" style={{ textDecoration: 'none', display: 'inline-flex' }}>
+              View {bestMatch?.country} Job Portal <ArrowRight size={16} />
+            </a>
+          </div>
+        )}
+      </div>
+
+      {/* PR context */}
+      {goal === 'pr' && (
+        <div className="result-section-card">
+          <div className="result-section-title">
+            <div className="result-section-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}>
+              <Globe size={16} />
+            </div>
+            All Country Evaluations
+          </div>
+          {rankings.map((country, idx) => (
+            <div key={idx} className="pr-country-entry">
+              <div className="pr-country-header">
+                <span className="pr-country-name">{idx + 1}. {country.country}</span>
+                <span className="pr-score-badge">{country.score}%</span>
+              </div>
+              <div className="pr-country-body">
+                {country.processingTime && (
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
+                    ⏱ Processing time: <strong style={{ color: 'var(--text-secondary)' }}>{country.processingTime}</strong>
+                  </div>
+                )}
+                <div className="pr-context-text">{getPrContext(country.country)}</div>
+                <div className="result-two-col">
+                  <div>
+                    <div className="result-col-title">Profile Alignment</div>
+                    <ul className="result-list strengths">
+                      {country.reasons.map((r, i) => <li key={i}>{r}</li>)}
+                    </ul>
+                  </div>
+                  <div>
+                    <div className="result-col-title">Points Gaps</div>
+                    <ul className="result-list risks">
+                      {country.risks.length > 0
+                        ? country.risks.map((r, i) => <li key={i}>{r}</li>)
+                        : <li style={{ color: 'var(--success)' }}>No critical deductions</li>
+                      }
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Alternatives (Study & Work) */}
+      {goal !== 'pr' && rankings.length > 1 && (
+        <div className="result-section-card">
+          <div className="result-section-title">
+            <div className="result-section-icon" style={{ background: '#faf5ff', color: '#7c3aed' }}>
+              <Globe size={16} />
+            </div>
+            Alternative Destinations
+          </div>
+          {rankings.slice(1).map((match, i) => (
+            <div key={i} className="alt-entry">
+              <div className="alt-rank">{i + 2}</div>
+              <div className="alt-info">
+                <div className="alt-country">{match?.country}</div>
+                <div className="alt-reason">{match?.improvements?.[0] || 'Viable alternative pathway available.'}</div>
+              </div>
+              <div className="alt-score" style={{ color: getScoreColor(match?.score) }}>{match?.score}%</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Directives */}
+      {allDirectives.length > 0 && (
+        <div className="result-section-card">
+          <div className="result-section-title">
+            <div className="result-section-icon" style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}>
+              <Lightbulb size={16} />
+            </div>
+            Actionable Directives
+          </div>
+          <ul className="directive-list">
+            {allDirectives.map((directive, idx) => (
+              <li key={idx} className="directive-item">
+                <span className="directive-num">{idx + 1}</span>
+                {directive}
+              </li>
+            ))}
           </ul>
         </div>
-      ))}
+      )}
 
-      <div style={{ textAlign: 'center', marginTop: '3rem', borderTop: '1px solid #ccc', paddingTop: '2rem' }}>
-        <p style={{ fontStyle: 'italic', marginBottom: '1.5rem' }}>PR evaluations are strictly mathematical. Navigate to the Visa Wiki to study the precise CRS/Points tables required by these nations.</p>
-        <button onClick={() => navigate('/visa-wiki')} style={buttonStyle}>
-          Consult PR Point Systems <ArrowRight size={18} />
+      {/* CTA */}
+      <div className="results-cta">
+        {goal === 'study' && (
+          <button className="results-cta-primary" onClick={() => navigate('/opportunity-lab')}>
+            Explore Scholarships <ArrowRight size={16} />
+          </button>
+        )}
+        {goal === 'work' && (
+          <a href={getJobPortal(bestMatch?.country)} target="_blank" rel="noreferrer" className="results-cta-primary">
+            Access Job Portal <ArrowRight size={16} />
+          </a>
+        )}
+        {goal === 'pr' && (
+          <button className="results-cta-primary" onClick={() => navigate('/visa-wiki')}>
+            Consult Visa Wiki <ArrowRight size={16} />
+          </button>
+        )}
+        <button
+          className={`results-cta-secondary ${saved ? 'results-cta-saved' : ''}`}
+          onClick={handleSave}
+          disabled={saving || saved}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+        >
+          {saved
+            ? <><BookmarkCheck size={15} /> Saved</>
+            : saving
+              ? 'Saving…'
+              : <><Bookmark size={15} /> {user ? 'Save Results' : 'Save Results (Login)'}</>
+          }
+        </button>
+        <button className="results-cta-secondary" onClick={() => navigate('/start')}>
+          ← Start Over
         </button>
       </div>
     </div>
   );
-
-  const StudyLayout = () => (
-    <div className="animate-fade-in" style={docStyle}>
-      <div style={headerStyle}>
-        <div style={{ fontSize: '0.9rem', textTransform: 'uppercase', letterSpacing: '2px', color: '#555', marginBottom: '1rem' }}>Official Evaluation Document</div>
-        <h1 style={{ fontSize: '2.5rem', margin: '0 0 0.5rem 0', letterSpacing: '-0.02em' }}>Academic Possibility Report</h1>
-        <p style={{ margin: 0, fontSize: '1.2rem', color: '#555' }}>A structured assessment of tertiary education acceptance metrics and visa risk.</p>
-      </div>
-
-      <div style={{ marginBottom: '2rem' }}>
-        <strong>Current Qualification:</strong> {flowData.qualification.toUpperCase()} <br />
-        <strong>Cumulative GPA:</strong> {flowData.gpa} / 4.0 <br />
-        <strong>Language Credential:</strong> {flowData.englishTest.toUpperCase()}
-      </div>
-
-      <h2 style={sectionLabelStyle}>1. Primary Academic Destination: {bestMatch?.country}</h2>
-      <p style={{ fontSize: '1.2rem' }}>
-        Based on historic admission thresholds and academic alignment, <strong>{bestMatch?.country}</strong> yields a <strong>{bestMatch?.score}% ({bestMatch?.label})</strong> prospect viability rating.
-      </p>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem', marginTop: '2rem' }}>
-        <div>
-          <strong style={{ fontFamily: 'Helvetica, Arial, sans-serif', display: 'block', marginBottom: '0.5rem' }}>Academic Strengths:</strong>
-          <ul style={{ paddingLeft: '1.2rem', margin: 0 }}>
-            {bestMatch?.reasons?.map((r, i) => <li key={i} style={{ marginBottom: '0.5rem' }}>{r}</li>)}
-          </ul>
-        </div>
-        <div>
-          <strong style={{ fontFamily: 'Helvetica, Arial, sans-serif', display: 'block', marginBottom: '0.5rem' }}>Visa/Admission Risks:</strong>
-          <ul style={{ paddingLeft: '1.2rem', margin: 0 }}>
-            {bestMatch?.risks?.map((r, i) => <li key={i} style={{ marginBottom: '0.5rem' }}>{r}</li>)}
-          </ul>
-        </div>
-      </div>
-
-      <p style={{ marginTop: '2rem', fontFamily: 'Helvetica, Arial, sans-serif' }}>
-        <strong>Estimated Cost Projection per Annum:</strong> {bestMatch?.costRange}
-      </p>
-
-      <h2 style={sectionLabelStyle}>2. Comparative Alternative Jurisdictions</h2>
-      {rankings.slice(1).map((match, i) => (
-        <div key={i} style={{ marginBottom: '1.5rem' }}>
-          <strong style={{ fontSize: '1.1rem' }}>{i + 1}. {match?.country} — {match?.score}% ({match?.label})</strong>
-          <p style={{ margin: '0.2rem 0 0 0', color: '#444' }}>{match?.improvements?.[0] || 'Viable alternative dependent on institutional acceptance.'}</p>
-        </div>
-      ))}
-
-      <h2 style={sectionLabelStyle}>3. Pre-Admission Requirements</h2>
-      <p style={{ fontStyle: 'italic', marginBottom: '1rem' }}>The engine recommends executing these parameters prior to lodging formal university applications:</p>
-      <ul style={{ paddingLeft: '1.2rem' }}>
-        {Array.from(new Set(rankings.flatMap(r => r?.improvements || []))).map((imp, idx) => (
-          <li key={idx} style={{ marginBottom: '0.5rem' }}>{imp}</li>
-        ))}
-      </ul>
-
-      <div style={{ textAlign: 'center', marginTop: '4rem', paddingTop: '2rem', borderTop: '1px solid #ccc' }}>
-        <button onClick={() => navigate('/opportunity-lab')} style={buttonStyle}>
-          Scan Opportunity Lab <ArrowRight size={18} />
-        </button>
-      </div>
-    </div>
-  );
-
-  if (flowData.goal === 'work') return <WorkLayout />;
-  if (flowData.goal === 'pr') return <PrLayout />;
-  return <StudyLayout />;
 }

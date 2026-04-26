@@ -5,21 +5,24 @@ const VisaFlowContext = createContext();
 export function VisaFlowProvider({ children }) {
   const [flowData, setFlowData] = useState({
     goal: '',
-    
+
     // Study Fields
     qualification: 'bachelors',
     gpa: '',
-    englishTest: 'none',
-    
+    fieldOfStudy: 'stem',
+    englishScore: 'none',
+    budget: 'low',
+
     // Work Fields
     experience: '',
     domain: 'tech',
-    englishLevel: 'intermediate',
-    
+    hasJobOffer: 'no',
+
     // PR Fields
     age: '',
     education: 'bachelors',
-    englishScore: 'moderate'
+    frenchLanguage: 'none',
+    hasPNP: 'no',
   });
 
   const updateFlowData = (newData) => {

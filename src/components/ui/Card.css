@@ -15,7 +15,6 @@
   border-color: rgba(37, 99, 235, 0.3);
 }
 
-/* Card variants if needed */
 .card-primary {
   border-top: 4px solid var(--primary);
 }
